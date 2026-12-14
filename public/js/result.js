@@ -179,10 +179,10 @@ function renderGuestView(doc, isRestricted) {
         <span style="font-size:.82rem;font-weight:600;color:${color};">${label}</span>
       </div>
 
-      ${doc.abstract ? `
+      ${doc.short_intro || doc.abstract ? `
         <div class="guest-abstract">
-          <h3><i class="fas fa-align-left"></i> Abstract</h3>
-          <p>${escapeHtml(doc.abstract)}</p>
+          <h3><i class="fas fa-align-left"></i> Short Introduction</h3>
+          <p>${escapeHtml(doc.short_intro || doc.abstract)}</p>
         </div>
       ` : ''}
 

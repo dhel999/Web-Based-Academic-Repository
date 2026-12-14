@@ -82,6 +82,7 @@ function renderGrid(docs) {
     const extLabel = ext === 'DOCX' ? 'DOCX' : ext === 'PDF' ? 'PDF' : 'TXT';
     const score = doc.similarity_score || 0;
     const scoreColor = score >= 70 ? 'high' : score >= 40 ? 'medium' : 'low';
+    const introduction = doc.short_intro || doc.abstract || 'A brief introduction is available in the document details.';
 
     return `
       <div class="doc-card-enhanced">
@@ -93,6 +94,7 @@ function renderGrid(docs) {
         </div>
         <div class="doc-card-meta">
           <h3 class="doc-card-title" title="${escapeHtml(doc.title)}">${escapeHtml(doc.title)}</h3>
+          <p class="doc-card-introduction">${escapeHtml(introduction)}</p>
           <div class="doc-card-info-row">
             <i class="fas fa-file-alt"></i>
             <span>${escapeHtml(doc.original_filename)}</span>

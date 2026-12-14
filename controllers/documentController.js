@@ -2,6 +2,28 @@ const supabase = require('../utils/supabase');
 const { splitIntoDisplayParagraphs } = require('../services/fileService');
 const { computeOverallScore } = require('../utils/overallScore');
 
+function buildShortIntroduction(doc) {
+  const source = String(doc.abstract || '').trim() || String(doc.extracted_text || '').trim();
+  if (!source) return '';
+
+  const normalized = source
+    .replace(/\s+/g, ' ')
+    .replace(/^(abstract|introduction)\s*[:.-]?\s*/i, '')
+    .trim();
+
+  if (normalized.length <= 220) return normalized;
+
+  const excerpt = normalized.slice(0, 221);
+  const lastSentence = excerpt.search(/([.!?])[^.!?]*$/);
+  if (lastSentence > 100) {
+    const sentenceEnd = excerpt.slice(lastSentence).search(/[.!?]/);
+    if (sentenceEnd >= 0) return excerpt.slice(0, lastSentence + sentenceEnd + 1).trim();
+  }
+
+  const lastSpace = excerpt.lastIndexOf(' ');
+  return `${excerpt.slice(0, lastSpace > 160 ? lastSpace : 220).trim()}...`;
+}
+
 /**
  * GET /api/documents
  * Returns all documents, optionally filtered by title query.
@@ -11,7 +33,7 @@ async function listDocuments(req, res) {
     const { search, mine, approved } = req.query;
     let query = supabase
       .from('documents')
-      .select('id, title, original_filename, created_at, user_id, thumbnail_url, authors, course, year, abstract')
+      .select('id, title, original_filename, created_at, user_id, thumbnail_url, authors, course, year, abstract, extracted_text')
       .order('created_at', { ascending: false });
 
     if (search && search.trim()) {
@@ -76,7 +98,17 @@ async function listDocuments(req, res) {
     }
 
     let documents = (data || []).map(d => ({
-      ...d,
+      id: d.id,
+      title: d.title,
+      original_filename: d.original_filename,
+      created_at: d.created_at,
+      user_id: d.user_id,
+      thumbnail_url: d.thumbnail_url,
+      authors: d.authors,
+      course: d.course,
+      year: d.year,
+      abstract: d.abstract,
+      short_intro: buildShortIntroduction(d),
       uploaded_by: usersMap[d.user_id] || 'Unknown',
       similarity_score: scoresMap[d.id] || 0
     }));
@@ -154,6 +186,7 @@ async function getDocument(req, res) {
         course: doc.course,
         year: doc.year,
         abstract: doc.abstract,
+        short_intro: buildShortIntroduction(doc),
         uploaded_by: uploaderName,
         similarity_score: similarityScore
       };
@@ -168,6 +201,7 @@ async function getDocument(req, res) {
     // Owner — full data
     doc.uploaded_by = uploaderName;
     doc.similarity_score = similarityScore;
+    doc.short_intro = buildShortIntroduction(doc);
 
     const { data: paragraphs, error: paraError } = await supabase
       .from('paragraphs')
