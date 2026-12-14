@@ -3,25 +3,99 @@ const { splitIntoDisplayParagraphs } = require('../services/fileService');
 const { computeOverallScore } = require('../utils/overallScore');
 
 function buildShortIntroduction(doc) {
-  const source = String(doc.abstract || '').trim() || String(doc.extracted_text || '').trim();
-  if (!source) return '';
+  const text = String(doc.extracted_text || '').trim();
+  const abstract = String(doc.abstract || '').trim();
 
-  const normalized = source
-    .replace(/\s+/g, ' ')
-    .replace(/^(abstract|introduction)\s*[:.-]?\s*/i, '')
-    .trim();
-
-  if (normalized.length <= 220) return normalized;
-
-  const excerpt = normalized.slice(0, 221);
-  const lastSentence = excerpt.search(/([.!?])[^.!?]*$/);
-  if (lastSentence > 100) {
-    const sentenceEnd = excerpt.slice(lastSentence).search(/[.!?]/);
-    if (sentenceEnd >= 0) return excerpt.slice(0, lastSentence + sentenceEnd + 1).trim();
+  function cleanExcerpt(value) {
+    return String(value || '')
+      .replace(/\r\n/g, '\n')
+      .replace(/\r/g, '\n')
+      .replace(/[^\S\n]+/g, ' ')
+      .replace(/\n{3,}/g, '\n\n')
+      .replace(/\b(?:chapter|table of contents|list of tables|list of figures)\b\s*[ivxlcdm\d]*\s*\d*\s*$/i, '')
+      .replace(/\s+\d{1,3}\s*$/, '')
+      .replace(/\s+/g, ' ')
+      .trim();
   }
 
-  const lastSpace = excerpt.lastIndexOf(' ');
-  return `${excerpt.slice(0, lastSpace > 160 ? lastSpace : 220).trim()}...`;
+  function completeExcerpt(value, limit) {
+    const cleaned = cleanExcerpt(value);
+    if (!cleaned) return '';
+    if (cleaned.length <= limit) return cleaned;
+
+    const excerpt = cleaned.slice(0, limit + 1);
+    const sentenceMatches = [...excerpt.matchAll(/[.!?](?=\s|$)/g)];
+    const sentenceEnd = sentenceMatches
+      .map(match => match.index + 1)
+      .filter(index => index >= 350)
+      .pop();
+
+    if (sentenceEnd) return cleaned.slice(0, sentenceEnd).trim();
+    const lastSpace = excerpt.lastIndexOf(' ');
+    return `${excerpt.slice(0, lastSpace > 300 ? lastSpace : limit).trim()}...`;
+  }
+
+  if (text) {
+    const chapterMatch = text.match(/(?:\n|^)\s*(?:chapter\s*(?:i|1|one)(?:\b|[\s:.:-])|[ivxlcdm]+\s*[\r\n]+(?:\d+\s*)?introduction\b)/i);
+
+    if (chapterMatch) {
+      const start = chapterMatch.index + chapterMatch[0].length;
+      const remainder = text.slice(start);
+      const nextChapter = remainder.search(/\n\s*(?:chapter\s*(?:ii|iii|iv|v|[2-9]\b)|chapter\s+\d+(?!\b0\b))/i);
+      const chapterText = nextChapter >= 0 ? remainder.slice(0, nextChapter) : remainder;
+
+      const paragraphs = chapterText
+        .split(/\n{2,}/)
+        .map(part => part.replace(/\n/g, ' ').replace(/\s+/g, ' ').trim())
+        .filter(part => {
+          const words = part.match(/\b[\w'-]+\b/g) || [];
+          if (words.length < 35) return false;
+          if (/^(?:chapter|table of contents|list of|references|appendix)\b/i.test(part)) return false;
+          if (/sulu state university|capitol site|bangkal|patikul/i.test(part)) return false;
+          if (/^(\d+\s*)?[ivxlcdm]+\s*$/i.test(part)) return false;
+          return true;
+        });
+
+      if (paragraphs.length > 0) {
+        const introduction = paragraphs.slice(0, 4).join(' ');
+        if (introduction.length >= 200) {
+          return completeExcerpt(introduction, 1500);
+        }
+      }
+    }
+
+    const introductionMatch = text.match(/(?:\n|^)\s*(?:introduction|1\.?\s+introduction)\s*(?::|\n|-)?/i);
+    if (introductionMatch) {
+      const start = introductionMatch.index + introductionMatch[0].length;
+      const remainder = text.slice(start);
+      const nextSection = remainder.search(/\n\s*(?:chapter\s+(?:ii|iii|iv|v|\d+)|[1-9]\.?[0-9]*\s+(?:methodology|conceptual framework|statement of the problem|review of related literature)|(?:methodology|conceptual framework|statement of the problem)\b)/i);
+      const sectionText = nextSection >= 0 ? remainder.slice(0, nextSection) : remainder;
+      const paragraphs = sectionText
+        .split(/\n{2,}/)
+        .map(part => part.replace(/\n/g, ' ').replace(/\s+/g, ' ').trim())
+        .filter(part => (part.match(/\b[\w'-]+\b/g) || []).length >= 35);
+
+      if (paragraphs.length > 0) {
+        return completeExcerpt(paragraphs.slice(0, 4).join(' '), 1500);
+      }
+    }
+  }
+
+  if (abstract) return completeExcerpt(abstract, 1500);
+  if (!text) return '';
+
+  const fallbackParagraphs = text
+    .split(/\n{2,}/)
+    .map(part => part.replace(/\n/g, ' ').replace(/\s+/g, ' ').trim())
+    .filter(part => {
+      const words = part.match(/\b[\w'-]+\b/g) || [];
+      if (words.length < 35) return false;
+      if (/sulu state university|capitol site|bangkal|patikul/i.test(part)) return false;
+      if (/^(?:chapter|table of contents|list of|references|appendix)\b/i.test(part)) return false;
+      return true;
+    });
+
+  return completeExcerpt(fallbackParagraphs.slice(0, 3).join(' '), 1500);
 }
 
 /**
