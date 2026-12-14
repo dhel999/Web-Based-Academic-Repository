@@ -23,6 +23,12 @@ let selectedFile = null;
 let currentQuickScanData = null;
 let quickScansRemaining = null;
 
+function scaleAiConfidence(score) {
+  const numericScore = Number(score || 0);
+  const scaled = numericScore <= 10 ? numericScore : numericScore * 0.1;
+  return parseFloat(Math.max(0, Math.min(scaled, 10)).toFixed(1));
+}
+
 function authHeaders() {
   const token = localStorage.getItem('token');
   return token ? { Authorization: `Bearer ${token}` } : {};
@@ -278,7 +284,7 @@ function renderResults(data) {
   const localScore = Number(data.overall_score || 0);
   const ai = data.ai_check;
   const internet = data.internet_check || {};
-  const aiScore = ai && !ai.error ? Number(ai.plagiarismPercentage || 0) : 0;
+  const aiScore = ai && !ai.error ? scaleAiConfidence(ai.plagiarismPercentage || 0) : 0;
   const webScores = (internet.matches || []).map(m => Number(m.similarity_score || 0));
   const internetScore = webScores.length > 0 ? Math.max(...webScores) : 0;
   const score = Math.max(localScore, aiScore, internetScore);
@@ -314,7 +320,7 @@ function renderResults(data) {
   pills.innerHTML = `
     <span class="pill"><i class="fas fa-database"></i> ${(local.document_matches || []).length} similar docs</span>
     <span class="pill"><i class="fas fa-paragraph"></i> ${local.flagged_paragraphs || 0}/${local.total_paragraphs || 0} paragraphs flagged</span>
-    ${ai && !ai.error ? `<span class="pill" style="color:#e74c3c;"><i class="fas fa-robot"></i> AI: ${ai.plagiarismPercentage || 0}%</span>` : ''}
+    ${ai && !ai.error ? `<span class="pill" style="color:#e74c3c;"><i class="fas fa-robot"></i> AI: ${scaleAiConfidence(ai.plagiarismPercentage || 0)}%</span>` : ''}
     ${ai && ai.error ? `<span class="pill" style="color:var(--red);border-color:var(--red);"><i class="fas fa-triangle-exclamation"></i> AI Error: ${esc(ai.error)}</span>` : ''}
     ${(internet.matches || []).length > 0 ? `<span class="pill" style="color:#74b9ff;"><i class="fas fa-globe"></i> ${internet.total_found} web sources</span>` : ''}
     <span class="pill" style="color:${localScore >= 70 ? 'var(--red)' : localScore >= 40 ? 'var(--yellow)' : 'var(--green)'};">
@@ -400,7 +406,7 @@ function renderParagraphMatches(matches) {
 function renderAIResults(ai) {
   const el = document.getElementById('aiResultContent');
   const flagged = ai.flaggedParagraphs || [];
-  const pct = ai.plagiarismPercentage || 0;
+  const pct = scaleAiConfidence(ai.plagiarismPercentage || 0);
   const col = pct >= 70 ? 'var(--red)' : pct >= 40 ? 'var(--yellow)' : 'var(--green)';
 
   let html = `
@@ -417,7 +423,7 @@ function renderAIResults(ai) {
     for (const f of flagged) {
       html += `
         <div class="scan-ai-flag-item">
-          <span class="scan-ai-flag-badge">${f.score || 0}%</span>
+          <span class="scan-ai-flag-badge">${scaleAiConfidence(f.score || f.confidence || 0)}%</span>
           <div>
             <p style="margin:0;">${esc((f.text || '').slice(0, 200))}${(f.text || '').length > 200 ? '…' : ''}</p>
             <p class="text-muted" style="font-size:.8rem;margin:.25rem 0 0;"><strong>${esc(f.risk || '')}</strong> — ${esc(f.reason || '')}</p>

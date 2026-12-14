@@ -263,7 +263,7 @@ function renderResultsPreview(data, documentId) {
     <div class="score-pills">
       <span class="pill">${matchCount} matched document${matchCount !== 1 ? 's' : ''}</span>
       <span class="pill">${paraCount} flagged paragraph${paraCount !== 1 ? 's' : ''}</span>
-      ${data.openai_check && !data.openai_check.error ? `<span class="pill"><i class="fas fa-robot"></i> AI: ${data.openai_check.plagiarismPercentage}%</span>` : ''}
+      ${data.openai_check && !data.openai_check.error ? `<span class="pill"><i class="fas fa-robot"></i> AI: ${(() => { const aiScore = Number(data.openai_check.plagiarismPercentage || 0); return parseFloat(Math.max(0, Math.min(aiScore <= 10 ? aiScore : aiScore * 0.1, 10)).toFixed(1)); })()}%</span>` : ''}
       ${data.openai_check?.error ? `<span class="pill" style="border-color:var(--red);color:var(--red);"><i class="fas fa-triangle-exclamation"></i> AI Error: ${escapeHtml(data.openai_check.error)}</span>` : ''}
       ${data.internet_check?.pending ? `<span class="pill"><i class="fas fa-spinner fa-spin"></i> Internet: scanning in background…</span>` : ''}
       ${data.internet_check && !data.internet_check.pending && !data.internet_check.error ? `<span class="pill"><i class="fas fa-globe"></i> Internet: ${internetCount} match${internetCount !== 1 ? 'es' : ''}</span>` : ''}

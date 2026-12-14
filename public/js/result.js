@@ -55,6 +55,12 @@ let aiMatchMap = new Map();       // paragraph_index -> { score, reason }
 let internetMatchMap = new Map(); // paragraph_index -> { score, snippet, url, domain, all_sources }
 let aiTextHints = [];
 
+function scaleAiConfidence(score) {
+  const numericScore = Number(score || 0);
+  const scaled = numericScore <= 10 ? numericScore : numericScore * 0.1;
+  return parseFloat(Math.max(0, Math.min(scaled, 10)).toFixed(1));
+}
+
 // ── Load existing results + document info ─────────────────────
 async function loadReport() {
   try {
@@ -231,7 +237,7 @@ function renderResultsFromDB(results, aiSummary) {
   let aiScore = 0;
   if (aiResults.length > 0 && currentParagraphs.length > 0) {
     const avgAiConf = aiResults.reduce((s, r) => s + (r.similarity_score || 80), 0) / aiResults.length;
-    aiScore = (aiResults.length / currentParagraphs.length) * avgAiConf;
+    aiScore = (aiResults.length / currentParagraphs.length) * scaleAiConfidence(avgAiConf);
   }
 
   // Internet score: ratio of internet-matched paragraphs × average score
@@ -314,7 +320,7 @@ function renderResultsFromDB(results, aiSummary) {
       }
       if (idx >= 0) {
         const riskDefault = fp.risk === 'high' ? 85 : fp.risk === 'medium' ? 58 : 30;
-        const score = fp.score || fp.confidence || riskDefault;
+        const score = scaleAiConfidence(fp.score || fp.confidence || riskDefault);
         aiMatchMap.set(idx, {
           score: score,
           reason: fp.reason || 'AI flagged'
@@ -354,7 +360,7 @@ function renderResultsFromDB(results, aiSummary) {
     aiContent.innerHTML = `
       <div class="ai-result">
         <div style="display:flex;gap:.75rem;align-items:center;margin-bottom:.75rem;flex-wrap:wrap;">
-          <div style="font-size:2rem;font-weight:800;color:${aiSummary.plagiarismPercentage >= 70 ? '#e74c3c' : aiSummary.plagiarismPercentage >= 40 ? '#f0c000' : 'var(--green)'};">${aiSummary.plagiarismPercentage}%</div>
+          <div style="font-size:2rem;font-weight:800;color:var(--green);">${scaleAiConfidence(aiSummary.plagiarismPercentage || 0)}%</div>
           <div>
             <div style="font-size:.75rem;color:var(--text-muted);text-transform:uppercase;font-weight:700;">AI Plagiarism Estimate</div>
             <div class="risk-badge risk-${aiSummary.riskLevel || 'low'}" style="display:inline-block;margin-top:.25rem;">${(aiSummary.riskLevel || 'low').toUpperCase()} RISK</div>
@@ -741,7 +747,7 @@ function renderAIAnalysis(ai) {
     if (idx >= 0) {
       // Use confidence from AI service; fall back to risk-based defaults only if absent
       const riskDefault = fp.risk === 'high' ? 85 : fp.risk === 'medium' ? 58 : 30;
-      const score = fp.score || fp.confidence || riskDefault;
+      const score = scaleAiConfidence(fp.score || fp.confidence || riskDefault);
       aiMatchMap.set(idx, {
         score: score,
         reason: fp.reason || 'AI flagged'
@@ -761,7 +767,7 @@ function renderAIAnalysis(ai) {
   aiContent.innerHTML = `
     <div class="ai-result">
       <div style="display:flex;gap:.75rem;align-items:center;margin-bottom:.75rem;flex-wrap:wrap;">
-        <div style="font-size:2rem;font-weight:800;color:${ai.plagiarismPercentage >= 70 ? '#e74c3c' : ai.plagiarismPercentage >= 40 ? '#f0c000' : 'var(--green)'};">${ai.plagiarismPercentage}%</div>
+        <div style="font-size:2rem;font-weight:800;color:var(--green);">${scaleAiConfidence(ai.plagiarismPercentage || 0)}%</div>
         <div>
           <div style="font-size:.75rem;color:var(--text-muted);text-transform:uppercase;font-weight:700;">AI Plagiarism Estimate</div>
           <div class="risk-badge risk-${ai.riskLevel}" style="display:inline-block;margin-top:.25rem;">${ai.riskLevel.toUpperCase()} RISK</div>

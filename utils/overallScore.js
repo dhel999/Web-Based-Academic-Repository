@@ -43,7 +43,10 @@ function computeOverallScore(results, paragraphCount) {
   let aiScore = 0;
   if (aiResults.length > 0 && paragraphCount > 0) {
     const avgAiConf = aiResults.reduce((s, r) => s + (r.similarity_score || 80), 0) / aiResults.length;
-    aiScore = (aiResults.length / paragraphCount) * avgAiConf;
+    const cappedAvgAiConf = avgAiConf <= 10
+      ? Math.max(0, Math.min(avgAiConf, 10))
+      : Math.max(0, Math.min(avgAiConf * 0.1, 10));
+    aiScore = (aiResults.length / paragraphCount) * cappedAvgAiConf;
   }
 
   let internetScore = 0;

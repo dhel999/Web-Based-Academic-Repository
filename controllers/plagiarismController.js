@@ -256,7 +256,9 @@ async function checkPlagiarism(req, res) {
           aiResult.flaggedParagraphs = aiResult.flaggedParagraphs.map(fp => ({
             ...fp,
             text: paragraphs[fp.paragraph_index] || '',
-            score: fp.confidence || (fp.risk === 'high' ? 82 : fp.risk === 'medium' ? 58 : 28)
+            score: fp.confidence
+              ? parseFloat(Math.max(0, Math.min(Number(fp.confidence) <= 10 ? Number(fp.confidence) : Number(fp.confidence) * 0.1, 10)).toFixed(1))
+              : (fp.risk === 'high' ? 8.2 : fp.risk === 'medium' ? 5.8 : 2.8)
           }));
         }
         response.openai_check = aiResult;

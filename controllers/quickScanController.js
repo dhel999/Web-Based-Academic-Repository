@@ -7,11 +7,19 @@ const { getQuickScanUsage, consumeQuickScan } = require('../utils/quickScanUsage
 
 function normalizeAiResult(aiResult, paragraphs) {
   if (!aiResult || aiResult.error) return aiResult;
+  if (typeof aiResult.plagiarismPercentage !== 'undefined') {
+    const rawPercentage = Number(aiResult.plagiarismPercentage || 0);
+    aiResult.plagiarismPercentage = parseFloat(
+      Math.max(0, Math.min(rawPercentage <= 10 ? rawPercentage : rawPercentage * 0.1, 10)).toFixed(1)
+    );
+  }
   if (aiResult.flaggedParagraphs) {
     aiResult.flaggedParagraphs = aiResult.flaggedParagraphs.map(fp => ({
       ...fp,
       text: paragraphs[fp.paragraph_index] || '',
-      score: fp.risk === 'high' ? 80 : fp.risk === 'medium' ? 50 : 20
+      score: fp.confidence
+        ? parseFloat(Math.max(0, Math.min(Number(fp.confidence) <= 10 ? Number(fp.confidence) : Number(fp.confidence) * 0.1, 10)).toFixed(1))
+        : (fp.risk === 'high' ? 8 : fp.risk === 'medium' ? 5 : 2)
     }));
   }
   return aiResult;

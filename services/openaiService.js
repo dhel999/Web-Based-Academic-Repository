@@ -19,6 +19,16 @@ function clamp(n, min, max) {
   return Math.max(min, Math.min(max, n));
 }
 
+function toScaledAiScore(score) {
+  const numericScore = Number(score) || 0;
+  return parseFloat(clamp(numericScore * 0.1, 0, 10).toFixed(1));
+}
+
+function normalizeStoredAiConfidence(score) {
+  const numericScore = Number(score) || 0;
+  return parseFloat(clamp(numericScore <= 10 ? numericScore : numericScore * 0.1, 0, 10).toFixed(1));
+}
+
 function computeHeuristicSignals(paragraphs) {
   const text = (paragraphs || []).join(' ').replace(/\s+/g, ' ').trim();
   if (!text) {
@@ -236,7 +246,7 @@ Respond ONLY with a valid JSON object (no markdown, no explanation outside JSON)
     100
   );
 
-  const plagiarismPercentage = blendedAiProbability;
+  const plagiarismPercentage = toScaledAiScore(blendedAiProbability);
   const rawRiskLevel = parsed.risk_level || parsed.riskLevel || inferRiskFromPercentage(plagiarismPercentage);
   const rawFlags = Array.isArray(parsed.flagged_paragraphs)
     ? parsed.flagged_paragraphs
@@ -257,7 +267,7 @@ Respond ONLY with a valid JSON object (no markdown, no explanation outside JSON)
       const riskDefault = risk === 'high' ? 82 : risk === 'medium' ? 62 : 28;
       const rawConf = clamp(Number(fp?.confidence) || 0, 1, 99);
       // If GPT returns exactly 50 (its neutral default) or 0, use risk-based value instead
-      const confidence = (rawConf === 50 || rawConf === 0) ? riskDefault : rawConf;
+      const confidence = toScaledAiScore((rawConf === 50 || rawConf === 0) ? riskDefault : rawConf);
       return {
         paragraph_index: mapped.index,
         risk,
@@ -286,6 +296,7 @@ Respond ONLY with a valid JSON object (no markdown, no explanation outside JSON)
     result.flaggedParagraphs = fallbackIndices.map(idx => ({
       paragraph_index: idx,
       risk: result.riskLevel,
+      confidence: toScaledAiScore(result.riskLevel === 'high' ? 82 : result.riskLevel === 'medium' ? 62 : 28),
       reason: 'Overall text pattern indicates probable AI-generated or non-original writing.'
     }));
   }
@@ -302,7 +313,7 @@ Respond ONLY with a valid JSON object (no markdown, no explanation outside JSON)
     .map(fp => ({
       document_id: documentId,
       matched_document_id: null,
-      similarity_score: (fp.confidence && fp.confidence !== 50) ? fp.confidence : (fp.risk === 'high' ? 82 : fp.risk === 'medium' ? 62 : 30),
+      similarity_score: normalizeStoredAiConfidence((fp.confidence && fp.confidence !== 50) ? fp.confidence : (fp.risk === 'high' ? 82 : fp.risk === 'medium' ? 62 : 30)),
       matched_paragraph: paragraphEntries[fp.paragraph_index]?.text || null,
       source: 'openai'
     }));
